@@ -1,4 +1,5 @@
 """Track memory usage and availability"""
+import getpass
 import glob
 import logging
 import os
@@ -51,7 +52,7 @@ def _format_size_str(size_str):
 
 
 class MemoryDIMMs:
-    """Extract memory DIMM hardware information without root privileges"""
+    """Extract memory DIMM hardware information"""
 
     dram_types = {
         0x0B: "DDR3",
@@ -97,12 +98,95 @@ class MemoryDIMMs:
             return len(entries)
         return None
 
+    def _get_from_dmidecode(self):  # pylint: disable=too-many-locals,too-many-branches
+        """Extract DIMM information using dmidecode"""
+        cmd = "dmidecode -t 16,17" if os.getuid() == 0 else "sudo -n dmidecode -t 16,17"
+        stdout, stderr, returncode = syscommand(cmd, ignore_errors=True)
+        if returncode != 0 and os.getuid() != 0:
+            stdout, stderr, returncode = syscommand(
+                "dmidecode -t 16,17", ignore_errors=True
+            )
+        if returncode != 0 or "Memory Device" not in stdout:
+            if "interactive authentication is required" in stderr:
+                logger.info(
+                    "dmidecode requires passwordless sudo for full memory detection. "
+                    "You can add '%s ALL=(ALL) NOPASSWD: /usr/sbin/dmidecode' to /etc/sudoers",
+                    getpass.getuser(),
+                )
+            return None
+
+        slots_total = 0
+        devices = []
+        in_array = False
+        in_device = False
+
+        for line in stdout.splitlines():
+            line_s = line.strip()
+            if not line_s:
+                continue
+            if line.startswith("Handle "):
+                in_array = False
+                in_device = False
+            elif line_s == "Physical Memory Array":
+                in_array = True
+            elif line_s == "Memory Device":
+                in_device = True
+                devices.append({})
+            elif in_array and ":" in line_s:
+                k, v = line_s.split(":", 1)
+                if k.strip() == "Number Of Devices":
+                    try:
+                        slots_total = int(v.strip())
+                    except ValueError:
+                        pass
+            elif in_device and ":" in line_s and devices:
+                k, v = line_s.split(":", 1)
+                devices[-1][k.strip()] = v.strip()
+
+        installed = []
+        mapping = [
+            ("Locator", "Slot"),
+            ("Bank Locator", "Bank"),
+            ("Size", "Size"),
+            ("Type", "Type"),
+            ("Speed", "Speed"),
+            ("Configured Memory Speed", "Configured Speed"),
+            ("Manufacturer", "Manufacturer"),
+            ("Part Number", "Part Number"),
+            ("Serial Number", "Serial Number"),
+            ("Form Factor", "Form Factor"),
+            ("Configured Voltage", "Voltage"),
+            ("Rank", "Rank"),
+        ]
+        for device in devices:
+            size = device.get("Size", "")
+            if not size or "No Module" in size or size.lower() == "unknown":
+                continue
+            dimm = {}
+            for src, dst in mapping:
+                val = self._clean_str(device.get(src))
+                if val:
+                    dimm[dst] = val
+            if dimm:
+                installed.append(dimm)
+
+        if not installed:
+            return None
+
+        return {
+            "dimm_count": len(installed),
+            "slots_total": (
+                slots_total if slots_total > 0 else (len(devices) if devices else None)
+            ),
+            "dimms_details": installed,
+        }
+
     def _get_from_decode_dimms(self):
         """Extract DIMM information using decode-dimms tool"""
         if not shutil.which("decode-dimms"):
             return None
         stdout, _, returncode = syscommand("decode-dimms", ignore_errors=True)
-        if returncode != 0 or "Decoding EEPROM:" not in stdout:
+        if returncode != 0 or "Decoding EEPROM" not in stdout:
             return None
 
         installed = []
@@ -118,8 +202,8 @@ class MemoryDIMMs:
             ("Module Nominal Voltage", "Voltage"),
             ("Ranks", "Rank"),
         ]
-        blocks = stdout.split("Decoding EEPROM: ")
-        for block in blocks[1:]:
+        blocks = [b for b in stdout.split("Decoding EEPROM") if "---===" in b]
+        for block in blocks:
             raw_dimm = {}
             for line in block.splitlines():
                 if "---===" in line or not line.strip():
@@ -147,11 +231,12 @@ class MemoryDIMMs:
 
     def _get_from_sysfs_eeprom(
         self,
-    ):  # pylint: disable=too-many-locals,too-many-branches
-        """Extract DIMM information from I2C EEPROMs in sysfs"""
+    ):  # pylint: disable=too-many-locals,too-many-branches,too-many-statements
+        """Extract DIMM information from I2C/NVMEM EEPROMs in sysfs"""
         paths = sorted(
             glob.glob("/sys/bus/i2c/devices/*-005[0-7]/eeprom")
             + glob.glob("/sys/bus/i2c/drivers/*/*/eeprom")
+            + glob.glob("/sys/bus/nvmem/devices/*-005[0-7]/nvmem")
         )
         seen = set()
         installed = []
@@ -200,23 +285,33 @@ class MemoryDIMMs:
                 if part_no:
                     dimm["Part Number"] = part_no
 
+                cap_map = {
+                    0: 256,
+                    1: 512,
+                    2: 1024,
+                    3: 2048,
+                    4: 4096,
+                    5: 8192,
+                    6: 16384,
+                    7: 32768,
+                }
+                width_map = {0: 4, 1: 8, 2: 16, 3: 32}
+                bus_width_map = {0: 8, 1: 16, 2: 32, 3: 64}
+
                 if dram_byte == 0x0C and len(data) >= 14:
-                    cap_map = {
-                        0: 256,
-                        1: 512,
-                        2: 1024,
-                        3: 2048,
-                        4: 4096,
-                        5: 8192,
-                        6: 16384,
-                        7: 32768,
-                    }
                     die_cap = cap_map.get(data[4] & 0x0F, 0)
-                    width_map = {0: 4, 1: 8, 2: 16, 3: 32}
                     dev_width = width_map.get(data[12] & 0x07, 8)
                     ranks = ((data[12] >> 3) & 0x07) + 1
-                    bus_width_map = {0: 8, 1: 16, 2: 32, 3: 64}
                     bus_width = bus_width_map.get(data[13] & 0x07, 64)
+                    if dev_width > 0 and die_cap > 0:
+                        total_mb = (die_cap // 8) * (bus_width // dev_width) * ranks
+                        dimm["Size"] = f"{total_mb} MB"
+                    dimm["Rank"] = str(ranks)
+                elif dram_byte == 0x0B and len(data) >= 9:
+                    die_cap = cap_map.get(data[4] & 0x0F, 0)
+                    dev_width = width_map.get(data[7] & 0x07, 8)
+                    ranks = ((data[7] >> 3) & 0x07) + 1
+                    bus_width = bus_width_map.get(data[8] & 0x07, 64)
                     if dev_width > 0 and die_cap > 0:
                         total_mb = (die_cap // 8) * (bus_width // dev_width) * ranks
                         dimm["Size"] = f"{total_mb} MB"
@@ -271,9 +366,10 @@ class MemoryDIMMs:
         }
 
     def _get_dimm_info(self):
-        """Gather DIMM and memory hardware information without root"""
+        """Gather DIMM and memory hardware information"""
         info = (
-            self._get_from_decode_dimms()
+            self._get_from_dmidecode()
+            or self._get_from_decode_dimms()
             or self._get_from_sysfs_eeprom()
             or self._get_from_edac()
             or {}
