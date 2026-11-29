@@ -2,7 +2,7 @@
 import logging
 from shutil import which
 
-from lnxlink.modules.scripts.helpers import syscommand
+from lnxlink.modules.scripts.helpers import get_desktop_environment, syscommand
 
 logger = logging.getLogger("lnxlink")
 
@@ -32,4 +32,4 @@ class Addon:
     def start_control(self, topic, data):
         """Control system"""
         logger.info("xdg-open %s", data)
-        syscommand(["xdg-open", data], background=True)
+        syscommand(["xdg-open", data], background=True, env=get_desktop_environment())

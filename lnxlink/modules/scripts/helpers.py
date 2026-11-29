@@ -81,7 +81,7 @@ def _get_caller_file():
 
 
 # pylint: disable=consider-using-with
-def syscommand(command, ignore_errors=False, timeout=3, background=False, stdin=None):
+def syscommand(command, ignore_errors=False, timeout=3, background=False, stdin=None, env=None):
     """Global subprocess command"""
     caller = _get_caller_file()
     prefix = f"[{caller}] " if caller else ""
@@ -99,6 +99,7 @@ def syscommand(command, ignore_errors=False, timeout=3, background=False, stdin=
             stdin=subprocess.PIPE if stdin is not None else subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            env=env,
         )
         if stdin is not None:
             try:
@@ -121,6 +122,7 @@ def syscommand(command, ignore_errors=False, timeout=3, background=False, stdin=
             check=False,
             capture_output=True,
             timeout=timeout,
+            env=env,
         )
         stdout = result.stdout
         stderr = result.stderr
@@ -322,6 +324,46 @@ def get_display_variable():
             other_displays[0] = None
         return other_displays[0]
     return None
+
+
+def get_desktop_environment():
+    """Return environment dict enriched with desktop session variables for GUI commands."""
+    env = os.environ.copy()
+    if env.get("XDG_CURRENT_DESKTOP") and (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
+        return env
+
+    desktop_keys = {
+        "XDG_CURRENT_DESKTOP",
+        "XDG_SESSION_DESKTOP",
+        "XDG_SESSION_TYPE",
+        "XDG_DATA_DIRS",
+        "XDG_CONFIG_DIRS",
+        "XDG_MENU_PREFIX",
+        "DESKTOP_SESSION",
+        "GNOME_DESKTOP_SESSION_ID",
+        "KDE_FULL_SESSION",
+        "KDE_SESSION_VERSION",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "DBUS_SESSION_BUS_ADDRESS",
+        "XAUTHORITY",
+    }
+
+    stdout, _, returncode = syscommand(
+        ["systemctl", "--user", "show-environment"], ignore_errors=True
+    )
+    if returncode == 0 and stdout:
+        for line in stdout.splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key in desktop_keys and value:
+                env[key] = value
+
+    if not env.get("DISPLAY"):
+        display_var = get_display_variable()
+        if display_var:
+            env["DISPLAY"] = display_var
+
+    return env
 
 
 def text_to_topic(text):
