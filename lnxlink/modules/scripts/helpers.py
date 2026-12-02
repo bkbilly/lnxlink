@@ -80,8 +80,10 @@ def _get_caller_file():
     return ""
 
 
-# pylint: disable=consider-using-with
-def syscommand(command, ignore_errors=False, timeout=3, background=False, stdin=None, env=None):
+# pylint: disable=consider-using-with,too-many-arguments,too-many-locals
+def syscommand(
+    command, ignore_errors=False, timeout=3, background=False, stdin=None, env=None
+):
     """Global subprocess command"""
     caller = _get_caller_file()
     prefix = f"[{caller}] " if caller else ""
@@ -329,7 +331,9 @@ def get_display_variable():
 def get_desktop_environment():
     """Return environment dict enriched with desktop session variables for GUI commands."""
     env = os.environ.copy()
-    if env.get("XDG_CURRENT_DESKTOP") and (env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")):
+    if env.get("XDG_CURRENT_DESKTOP") and (
+        env.get("DISPLAY") or env.get("WAYLAND_DISPLAY")
+    ):
         return env
 
     desktop_keys = {
