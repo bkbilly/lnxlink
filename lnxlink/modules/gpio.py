@@ -163,24 +163,23 @@ class Addon:
 
     def get_info(self):
         """Starts only once the GPIO class for each pin and reconciles state periodically"""
-        if self._is_raspberry():
-            if not self.started:
-                self.started = True
+        if not self.started:
+            self.started = True
 
-                for device in self.lnxlink.config["settings"]["gpio"]["inputs"]:
-                    pin = device["pin"]
-                    self.handles[pin] = GpioHandle(
-                        self.lib_gpio.GPIO, pin, self.pin_callback, "input"
-                    )
+            for device in self.lnxlink.config["settings"]["gpio"]["inputs"]:
+                pin = device["pin"]
+                self.handles[pin] = GpioHandle(
+                    self.lib_gpio.GPIO, pin, self.pin_callback, "input"
+                )
 
-                for device in self.lnxlink.config["settings"]["gpio"]["outputs"]:
-                    pin = device["pin"]
-                    self.handles[pin] = GpioHandle(
-                        self.lib_gpio.GPIO, pin, self.pin_callback, "output"
-                    )
-            else:
-                for handle in self.handles.values():
-                    handle.sync_state()
+            for device in self.lnxlink.config["settings"]["gpio"]["outputs"]:
+                pin = device["pin"]
+                self.handles[pin] = GpioHandle(
+                    self.lib_gpio.GPIO, pin, self.pin_callback, "output"
+                )
+        else:
+            for handle in self.handles.values():
+                handle.sync_state()
         return self.gpio_results.copy()
 
     def pin_callback(self, pin, pinvalue, pintype):
@@ -214,8 +213,6 @@ class Addon:
 
     def exposed_controls(self):
         """Exposes to home assistant"""
-        if not self._is_raspberry():
-            return {}
         discovery_info = {}
         for device in self.lnxlink.config["settings"]["gpio"]["inputs"]:
             discovery_info[f"GPIO {device['name']}"] = {
