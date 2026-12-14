@@ -529,11 +529,29 @@ class MQTT:
             logger.error("Publish Error, trying to reconnect...")
             self.reconnect()
 
+    def _get_disconnect_reason(self, *args):
+        """Return a human-readable disconnect reason from paho-mqtt callback args."""
+        if len(args) >= 4:
+            disconnect_flags, reason_code = args[2], args[3]
+            source = (
+                "broker"
+                if getattr(disconnect_flags, "is_disconnect_packet_from_server", False)
+                else "client"
+            )
+            return f"{reason_code} (initiated by {source})"
+        if len(args) == 3:
+            rc = args[2]
+            if isinstance(rc, int):
+                return f"{mqtt.error_string(rc)} (rc={rc})"
+            return str(rc)
+        return "unknown reason"
+
     def on_disconnect(self, *args):
         """Disconnected from MQTT broker"""
         if getattr(self.client, "_disconnecting", False):
             return
-        logger.warning("Lost connection to MQTT Broker...")
+        reason = self._get_disconnect_reason(*args)
+        logger.warning("Lost connection to MQTT Broker: %s", reason)
         if self.transport == "auto":
             threading.Thread(
                 target=self.switch_to_homeassistant_api, daemon=True

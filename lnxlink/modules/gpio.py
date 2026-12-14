@@ -5,6 +5,7 @@ from threading import Lock, Timer
 from lnxlink.modules.scripts.helpers import import_install_package
 
 
+# pylint: disable=too-many-instance-attributes
 class GpioHandle:
     """Handle Raspberry PI GPIO inputs (with glitch filtering) and outputs."""
 
