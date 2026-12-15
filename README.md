@@ -36,22 +36,25 @@ LNXlink is a **Home Assistant companion app** for Linux that bridges the gap bet
 | 🎧 Audio Select     | **Switch** between available speaker or microphone input devices.                                                                 |
 | ⌨️ Keyboard Hotkeys | **Capture** specific keypresses for automation triggers (Not for Wayland). [Settings](modules-settings.md#keyboard-hotkeys)       |
 | 🖱️ Mouse control   | **Simulate** mouse movement and clicks. Works with the [LNXlink Touchpad Card](https://github.com/bkbilly/lnxlink-touchpad-card). |
-| 🔑 Send Keys        | **Broadcast** keystrokes or complex combinations. [Usage](usage.md#keys-send)                                                     |
+| 🔑 Keyboard         | **Broadcast** keystrokes or complex combinations. [Usage](usage.md#keys-send)                                                     |
 | 🎮 Steam            | **Launch** Steam or non-Steam games from a dropdown list.                                                                         |
 | 🪟 Display Env      | **Identify** the current display environment (e.g., `:0`).                                                                        |
 | 🗔 Active Window    | **Monitor** the name and title of the currently focused window.                                                                   |
 | 📋 Clipboard        | **View or update** the system clipboard content.                                                                                  |
 | 👤 Current Users    | **Monitor** active, unlocked graphical users while ignoring SSH and locked sessions.                                              |
+| 🔕 Do Not Disturb   | **Toggle** and monitor notification inhibition (DND) status.                                                                       |
+| 🌙 Night Light      | **Toggle** and monitor display night light / blue light filter status.                                                             |
 
 ### **✅ System Actions**
 
-<table data-search="true"><thead><tr><th>Module</th><th>Description</th></tr></thead><tbody><tr><td>🔴 Shutdown</td><td><strong>Shut down</strong> the computer instantly from your dashboard.</td></tr><tr><td>⚪ Restart</td><td><strong>Reboot</strong> the system remotely.</td></tr><tr><td>💤 Suspend</td><td><strong>Trigger</strong> sleep mode to save power when not in use.</td></tr><tr><td>🚀 Boot Select</td><td><strong>Choose</strong> which operating system to load on the next boot.</td></tr><tr><td>⚡ Power Profile</td><td><strong>Toggle</strong> between performance, balanced, or power-saver profiles.</td></tr><tr><td>⚙️ SystemD</td><td><strong>Manage</strong> Linux services; check status, start, or stop specific units. <a href="modules-settings.md#systemd">Settings</a></td></tr></tbody></table>
+<table data-search="true"><thead><tr><th>Module</th><th>Description</th></tr></thead><tbody><tr><td>🔴 Shutdown</td><td><strong>Shut down</strong> the computer instantly from your dashboard.</td></tr><tr><td>⚪ Restart</td><td><strong>Reboot</strong> the system remotely.</td></tr><tr><td>💤 Suspend</td><td><strong>Trigger</strong> sleep mode to save power when not in use.</td></tr><tr><td>🔒 Session Lock</td><td><strong>Lock</strong> the active session and monitor its lock state.</td></tr><tr><td>🚀 Boot Select</td><td><strong>Choose</strong> which operating system to load on the next boot.</td></tr><tr><td>⚡ Power Profile</td><td><strong>Toggle</strong> between performance, balanced, or power-saver profiles.</td></tr><tr><td>⚙️ SystemD</td><td><strong>Manage</strong> Linux services; check status, start, or stop specific units. <a href="modules-settings.md#systemd">Settings</a></td></tr></tbody></table>
 
 ### **🖥 System Information**
 
 | Module              | Description                                                                                        |
 | ------------------- | -------------------------------------------------------------------------------------------------- |
 | 🧠 CPU              | **Monitor** real-time CPU load and performance.                                                    |
+| ⏱️ Boot Time        | **Report** the system's last boot timestamp.                                                       |
 | 💾 RAM              | **Track** memory usage and availability.                                                           |
 | 🖼️ GPU             | **Monitor** load and usage for NVIDIA or AMD graphics cards.                                       |
 | 🔋 Battery          | **Track** battery levels for all connected devices.                                                |

@@ -83,6 +83,7 @@ mqtt:
     user: 'user'
     pass: 'pass'
     tls: false
+    tls_allow_insecure: false
     keyfile: ""
     certfile: ""
     ca_certs: ""
@@ -93,6 +94,8 @@ mqtt:
     enabled: true
     qos: 1
   clear_on_off: true
+  # Optional MQTT keepalive in seconds (defaults to round(update_interval * 1.5))
+  # keepalive: 60
   homeassistant:
     url: ""
     token: ""
@@ -111,6 +114,7 @@ exclude:
   - beacondb
   - boot_select
   - brightness
+  - docker
   - fullscreen
   - gpio
   - gpu
@@ -126,10 +130,12 @@ exclude:
   - restful
   - screen_onoff
   - screenshot
-  - send_keys
+  - keyboard
   - speech_recognition
+  - steam
   - systemd
   - webcam
+  - wol
   - xdg_open
 settings:
   statistics: "https://analyzer.bkbilly.workers.dev"
