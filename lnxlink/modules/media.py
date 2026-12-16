@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import logging
+import math
 import os
 import re
 import shlex
@@ -85,8 +86,24 @@ class Addon:
             "media",
             {
                 "order": list(self.local_players.keys()),
+                "max_volume": 1.0,
             },
         )
+        # Desktops that allow over-amplification go past 100%: GNOME and
+        # KDE both stop at 150%. The default stays at 1.0, so nothing
+        # changes for anyone who does not ask for it.
+        try:
+            self.max_volume = float(
+                self.lnxlink.config["settings"]["media"]["max_volume"]
+            )
+        except (TypeError, ValueError):
+            self.max_volume = float("nan")
+        # A NaN would survive min() and max() untouched and blow up
+        # later, when the percentage is rounded to an int.
+        if not math.isfinite(self.max_volume):
+            logger.error("Invalid media max_volume setting, using 1.0")
+            self.max_volume = 1.0
+        self.max_volume = min(max(self.max_volume, 1.0), 2.0)
         order = self.lnxlink.config["settings"]["media"]["order"]
         self.local_players = dict(
             sorted(
@@ -143,7 +160,7 @@ class Addon:
                 "type": "number",
                 "icon": "mdi:volume-high",
                 "min": 0,
-                "max": 1,
+                "max": self.max_volume,
                 "step": 0.01,
                 "enabled": True,
                 "value_template": "{{ value_json.volume }}",
@@ -170,9 +187,11 @@ class Addon:
             except (ValueError, TypeError):
                 logger.error("Invalid volume value: %s", data)
                 return
-            if volume <= 1:
+            # A value inside the slider's own range is a fraction; a
+            # larger one is already a percentage.
+            if volume <= self.max_volume:
                 volume *= 100
-            volume = int(min(max(volume, 0), 100))
+            volume = int(min(max(volume, 0), round(self.max_volume * 100)))
             self._set_volume(volume)
         elif len(self.players) > 0 and topic[-1] == "playpause":
             self.media_player.control_media("PlayPause")
