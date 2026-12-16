@@ -71,8 +71,18 @@ class Addon:
     def _setup_backend(self) -> Optional[Tuple[str, Any, Any]]:
         """Detect available desktop environment and return (backend, read_func, set_func)"""
         # 1. KDE Plasma backend
+        # kwriteconfig being on PATH does not mean Plasma is the running
+        # session: any desktop with a KDE application installed ships it.
+        # Writing plasmanotifyrc from GNOME changes nothing a user can
+        # see, and a stale "Until" left in that file reports DND as
+        # permanently on. Check the desktop first, the way the
+        # active_window, fullscreen and screen_onoff modules already do.
+        desktop_env = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+        if not desktop_env:
+            desktop_env = os.environ.get("DESKTOP_SESSION", "").lower()
+        is_plasma = "kde" in desktop_env or "plasma" in desktop_env
         kwriteconfig = which("kwriteconfig6") or which("kwriteconfig5")
-        if kwriteconfig is not None:
+        if kwriteconfig is not None and is_plasma:
             return (
                 "kde",
                 self._read_kde,
