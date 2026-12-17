@@ -2,7 +2,6 @@
 import base64
 import hashlib
 import logging
-import math
 import os
 import re
 import shlex
@@ -97,13 +96,11 @@ class Addon:
                 self.lnxlink.config["settings"]["media"]["max_volume"]
             )
         except (TypeError, ValueError):
-            self.max_volume = float("nan")
-        # A NaN would survive min() and max() untouched and blow up
-        # later, when the percentage is rounded to an int.
-        if not math.isfinite(self.max_volume):
             logger.error("Invalid media max_volume setting, using 1.0")
             self.max_volume = 1.0
-        self.max_volume = min(max(self.max_volume, 1.0), 2.0)
+        # 1.0 first: a NaN loses every comparison, so it falls back to
+        # the default here instead of reaching round() and raising.
+        self.max_volume = max(1.0, self.max_volume)
         order = self.lnxlink.config["settings"]["media"]["order"]
         self.local_players = dict(
             sorted(
