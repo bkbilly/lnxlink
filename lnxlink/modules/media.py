@@ -85,22 +85,20 @@ class Addon:
             "media",
             {
                 "order": list(self.local_players.keys()),
-                "max_volume": 1.0,
+                "max_volume": 100,
             },
         )
-        # Desktops that allow over-amplification go past 100%: GNOME and
-        # KDE both stop at 150%. The default stays at 1.0, so nothing
-        # changes for anyone who does not ask for it.
+        # A percentage, like the one pactl takes: desktops that allow
+        # over-amplification go past 100, and GNOME and KDE both stop at
+        # 150. The default of 100 leaves the previous behaviour.
         try:
-            self.max_volume = float(
+            self.max_volume = int(
                 self.lnxlink.config["settings"]["media"]["max_volume"]
             )
         except (TypeError, ValueError):
-            logger.error("Invalid media max_volume setting, using 1.0")
-            self.max_volume = 1.0
-        # 1.0 first: a NaN loses every comparison, so it falls back to
-        # the default here instead of reaching round() and raising.
-        self.max_volume = max(1.0, self.max_volume)
+            logger.error("Invalid media max_volume setting, using 100")
+            self.max_volume = 100
+        self.max_volume = max(100, self.max_volume)
         order = self.lnxlink.config["settings"]["media"]["order"]
         self.local_players = dict(
             sorted(
@@ -157,7 +155,7 @@ class Addon:
                 "type": "number",
                 "icon": "mdi:volume-high",
                 "min": 0,
-                "max": self.max_volume,
+                "max": self.max_volume / 100,
                 "step": 0.01,
                 "enabled": True,
                 "value_template": "{{ value_json.volume }}",
@@ -186,9 +184,9 @@ class Addon:
                 return
             # A value inside the slider's own range is a fraction; a
             # larger one is already a percentage.
-            if volume <= self.max_volume:
+            if volume <= self.max_volume / 100:
                 volume *= 100
-            volume = int(min(max(volume, 0), round(self.max_volume * 100)))
+            volume = int(min(max(volume, 0), self.max_volume))
             self._set_volume(volume)
         elif len(self.players) > 0 and topic[-1] == "playpause":
             self.media_player.control_media("PlayPause")
