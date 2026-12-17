@@ -85,8 +85,20 @@ class Addon:
             "media",
             {
                 "order": list(self.local_players.keys()),
+                "max_volume": 100,
             },
         )
+        # A percentage, like the one pactl takes: desktops that allow
+        # over-amplification go past 100, and GNOME and KDE both stop at
+        # 150. The default of 100 leaves the previous behaviour.
+        try:
+            self.max_volume = int(
+                self.lnxlink.config["settings"]["media"]["max_volume"]
+            )
+        except (TypeError, ValueError):
+            logger.error("Invalid media max_volume setting, using 100")
+            self.max_volume = 100
+        self.max_volume = max(100, self.max_volume)
         order = self.lnxlink.config["settings"]["media"]["order"]
         self.local_players = dict(
             sorted(
@@ -143,7 +155,7 @@ class Addon:
                 "type": "number",
                 "icon": "mdi:volume-high",
                 "min": 0,
-                "max": 1,
+                "max": self.max_volume / 100,
                 "step": 0.01,
                 "enabled": True,
                 "value_template": "{{ value_json.volume }}",
@@ -170,9 +182,11 @@ class Addon:
             except (ValueError, TypeError):
                 logger.error("Invalid volume value: %s", data)
                 return
-            if volume <= 1:
+            # A value inside the slider's own range is a fraction; a
+            # larger one is already a percentage.
+            if volume <= self.max_volume / 100:
                 volume *= 100
-            volume = int(min(max(volume, 0), 100))
+            volume = int(min(max(volume, 0), self.max_volume))
             self._set_volume(volume)
         elif len(self.players) > 0 and topic[-1] == "playpause":
             self.media_player.control_media("PlayPause")
@@ -486,9 +500,9 @@ class Addon:
             match = re.search(r"(\d+)%", result)
             if match:
                 volume = int(match.group(1))
-        # The sink can be over-amplified (up to 150%), but the Volume Set
-        # entity and _set_volume() only accept 0-100%.
-        self.prev_volume = round(min(volume, 100) / 100, 2)
+        # The sink can be over-amplified past 100%, so report it up to
+        # the limit the Volume Set entity was built with.
+        self.prev_volume = round(min(volume, self.max_volume) / 100, 2)
         return self.prev_volume
 
     def _set_volume(self, volume):
