@@ -59,7 +59,6 @@ class DirectMQTTClient:
         certfile = None if certfile == "" else certfile
         ca_certs = self.config["mqtt"]["auth"].get("ca_certs")
         ca_certs = None if ca_certs == "" else ca_certs
-        use_cert = all(option is not None for option in [keyfile, certfile, ca_certs])
         use_tls = self.config["mqtt"]["auth"]["tls"]
         username = self.config["mqtt"]["auth"]["user"]
         password = self.config["mqtt"]["auth"]["pass"]
@@ -68,9 +67,7 @@ class DirectMQTTClient:
         if use_userpass:
             self.client.username_pw_set(username, password)
         if use_tls:
-            cert_reqs = ssl.CERT_NONE
-            if use_cert:
-                cert_reqs = ssl.CERT_REQUIRED
+            cert_reqs = ssl.CERT_REQUIRED if ca_certs is not None else ssl.CERT_NONE
             logger.info("Using MQTT ca_certs: %s", ca_certs)
             logger.info("Using MQTT certfile: %s", certfile)
             logger.info("Using MQTT keyfile: %s", keyfile)
