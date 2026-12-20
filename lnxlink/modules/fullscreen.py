@@ -2,12 +2,16 @@
 
 import json
 import logging
-import os
 
 from jeepney import DBusAddress, new_method_call
 from jeepney.io.blocking import open_dbus_connection
 
-from lnxlink.modules.scripts.helpers import get_display_variable, import_install_package
+from lnxlink.modules.scripts.helpers import (
+    get_desktop_name,
+    get_display_variable,
+    get_session_type,
+    import_install_package,
+)
 
 logger = logging.getLogger("lnxlink")
 
@@ -19,8 +23,8 @@ class Addon:
         """Setup addon"""
         self.name = "Fullscreen"
         display_variable = get_display_variable()
-        session_type = os.environ.get("XDG_SESSION_TYPE", "unknown").lower()
-        desktop_env = os.environ.get("XDG_CURRENT_DESKTOP", "unknown").lower()
+        session_type = get_session_type()
+        desktop_env = get_desktop_name()
 
         if session_type == "x11":
             self._requirements()

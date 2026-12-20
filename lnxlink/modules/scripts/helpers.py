@@ -370,6 +370,27 @@ def get_desktop_environment():
     return env
 
 
+def get_desktop_name():
+    """Return lowercased desktop environment name from session environment variables."""
+    env = get_desktop_environment()
+    desktop_env = env.get("XDG_CURRENT_DESKTOP", "").lower()
+    if not desktop_env:
+        desktop_env = env.get("DESKTOP_SESSION", "").lower()
+    return desktop_env or "unknown"
+
+
+def get_session_type():
+    """Return lowercased session type (e.g. 'x11', 'wayland') from environment."""
+    env = get_desktop_environment()
+    session_type = env.get("XDG_SESSION_TYPE", "").lower()
+    if not session_type:
+        if env.get("WAYLAND_DISPLAY"):
+            return "wayland"
+        if env.get("DISPLAY"):
+            return "x11"
+    return session_type or "unknown"
+
+
 def text_to_topic(text):
     """Used for setting a text to be sent to mqtt topic"""
     text = text.lower()

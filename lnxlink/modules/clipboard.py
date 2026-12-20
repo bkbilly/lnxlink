@@ -1,9 +1,8 @@
 """Set and monitor clipboard content"""
 import logging
-import os
 from shutil import which
 
-from lnxlink.modules.scripts.helpers import syscommand
+from lnxlink.modules.scripts.helpers import get_session_type, syscommand
 
 logger = logging.getLogger("lnxlink")
 
@@ -15,7 +14,7 @@ class Addon:
         """Setup addon"""
         self.name = "Clipboard"
         self.lnxlink = lnxlink
-        self.session_type = os.environ.get("XDG_SESSION_TYPE", "unknown").lower()
+        self.session_type = get_session_type()
         self.clipboard_tool = None
         self.last_clipboard = ""
 

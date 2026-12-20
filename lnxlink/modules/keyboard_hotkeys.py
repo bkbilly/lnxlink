@@ -1,9 +1,12 @@
 """Capture specific keypresses for automation triggers"""
 import logging
-import os
 from datetime import datetime
 
-from lnxlink.modules.scripts.helpers import get_display_variable, import_install_package
+from lnxlink.modules.scripts.helpers import (
+    get_display_variable,
+    get_session_type,
+    import_install_package,
+)
 
 logger = logging.getLogger("lnxlink")
 
@@ -15,7 +18,7 @@ class Addon:
         """Setup addon"""
         self.name = "Keyboard Hotkeys"
         self.lnxlink = lnxlink
-        session_type = os.environ.get("XDG_SESSION_TYPE", "unknown").lower()
+        session_type = get_session_type()
         if session_type != "x11":
             raise SystemError("Keyboard Hotkeys module only supports X11 sessions")
         self.started = False

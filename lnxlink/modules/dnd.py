@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional, Tuple
 from jeepney import DBusAddress, new_method_call
 from jeepney.io.blocking import open_dbus_connection
 
-from lnxlink.modules.scripts.helpers import syscommand
+from lnxlink.modules.scripts.helpers import get_desktop_name, syscommand
 
 logger = logging.getLogger("lnxlink")
 
@@ -70,86 +70,110 @@ class Addon:
 
     def _setup_backend(self) -> Optional[Tuple[str, Any, Any]]:
         """Detect available desktop environment and return (backend, read_func, set_func)"""
-        # 1. KDE Plasma backend
-        # kwriteconfig being on PATH does not mean Plasma is the running
-        # session: any desktop with a KDE application installed ships it.
-        # Writing plasmanotifyrc from GNOME changes nothing a user can
-        # see, and a stale "Until" left in that file reports DND as
-        # permanently on. Check the desktop first, the way the
-        # active_window, fullscreen and screen_onoff modules already do.
-        desktop_env = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
-        if not desktop_env:
-            desktop_env = os.environ.get("DESKTOP_SESSION", "").lower()
-        is_plasma = "kde" in desktop_env or "plasma" in desktop_env
-        kwriteconfig = which("kwriteconfig6") or which("kwriteconfig5")
-        if kwriteconfig is not None and is_plasma:
-            return (
-                "kde",
-                self._read_kde,
-                lambda en: syscommand(
-                    f"{kwriteconfig} --file plasmanotifyrc --group DoNotDisturb "
-                    f'--key Until "{"2037,1,1,0,0,0.0" if en else ""}"',
-                    ignore_errors=True,
-                ),
-            )
+        desktop_env = get_desktop_name()
 
-        # 2. Table-driven CLI backends
-        cli_backends = {
-            "gnome": {
-                "bin": "gsettings",
-                "read": "gsettings get org.gnome.desktop.notifications show-banners",
-                "parse": lambda out: (
-                    not self._parse_bool(out)
-                    if self._parse_bool(out) is not None
-                    else None
+        # 1. Table-driven desktop / CLI backends
+        backends = {
+            "kde": {
+                "condition": "kde" in desktop_env or "plasma" in desktop_env,
+                "bin": ("kwriteconfig6", "kwriteconfig5"),
+                "read": self._read_kde,
+                "set": lambda enabled, bin_path: (
+                    f"{bin_path} --file plasmanotifyrc --group DoNotDisturb "
+                    f'--key Until "{"2037,1,1,0,0,0.0" if enabled else ""}"'
                 ),
-                "set": lambda en: (
+            },
+            "gnome": {
+                "condition": "gnome" in desktop_env,
+                "bin": "gsettings",
+                "read": lambda: self._read_cli(
+                    "gsettings get org.gnome.desktop.notifications show-banners",
+                    lambda output: (
+                        not self._parse_bool(output)
+                        if self._parse_bool(output) is not None
+                        else None
+                    ),
+                ),
+                "set": lambda enabled, _: (
                     "gsettings set org.gnome.desktop.notifications show-banners "
-                    + ("false" if en else "true")
+                    + ("false" if enabled else "true")
                 ),
             },
             "swaync": {
                 "bin": "swaync-client",
-                "read": "swaync-client -D",
-                "parse": self._parse_bool,
-                "set": lambda en: f"swaync-client -d {'-s' if en else '-u'}",
+                "read": lambda: self._read_cli("swaync-client -D", self._parse_bool),
+                "set": lambda enabled, _: (
+                    f"swaync-client -d {'-s' if enabled else '-u'}"
+                ),
             },
             "dunst": {
                 "bin": "dunstctl",
-                "read": "dunstctl is-paused",
-                "parse": self._parse_bool,
-                "set": lambda en: f"dunstctl set-paused {'true' if en else 'false'}",
+                "read": lambda: self._read_cli("dunstctl is-paused", self._parse_bool),
+                "set": lambda enabled, _: (
+                    f"dunstctl set-paused {'true' if enabled else 'false'}"
+                ),
             },
             "mako": {
                 "bin": "makoctl",
-                "read": "makoctl mode",
-                "parse": lambda out: "dnd" in out.lower(),
-                "set": lambda en: f"makoctl mode {'-a' if en else '-r'} dnd",
+                "read": lambda: self._read_cli(
+                    "makoctl mode", lambda output: "dnd" in output.lower()
+                ),
+                "set": lambda enabled, _: (
+                    f"makoctl mode {'-a' if enabled else '-r'} dnd"
+                ),
+            },
+            "freedesktop": {
+                "condition": self._init_dbus,
+                "read": self._read_freedesktop,
+                "set": lambda enabled, _: self._set_freedesktop(enabled),
             },
         }
 
-        for name, cfg in cli_backends.items():
-            if which(cfg["bin"]) is not None:
-                return (
-                    name,
-                    lambda c=cfg: self._read_cli(c["read"], c["parse"]),
-                    lambda en, c=cfg: syscommand(c["set"](en), ignore_errors=True),
-                )
+        for name, backend_config in backends.items():
+            condition = backend_config.get("condition", True)
+            if callable(condition):
+                condition = condition()
+            if not condition:
+                continue
 
-        # 3. FreeDesktop D-Bus backend fallback
-        self._init_dbus()
-        if self.conn is not None:
-            return "freedesktop", self._read_freedesktop, self._set_freedesktop
+            bin_path = None
+            if "bin" in backend_config:
+                bins = (
+                    (backend_config["bin"],)
+                    if isinstance(backend_config["bin"], str)
+                    else backend_config["bin"]
+                )
+                bin_path = next(
+                    (which(binary) for binary in bins if which(binary) is not None),
+                    None,
+                )
+                if bin_path is None:
+                    continue
+
+            return (
+                name,
+                backend_config["read"],
+                lambda enabled, config=backend_config, path=bin_path: (
+                    self._execute_set(config["set"](enabled, path))
+                ),
+            )
 
         return None
 
-    def _init_dbus(self):
+    @staticmethod
+    def _execute_set(command: Optional[str]) -> None:
+        """Execute a CLI set command when a backend returns one"""
+        if isinstance(command, str):
+            syscommand(command, ignore_errors=True)
+
+    def _init_dbus(self) -> bool:
         """Initialize session D-Bus connection for persistent notification inhibition"""
         try:
             self.conn = open_dbus_connection(bus="SESSION")
         except Exception as err:
             logger.debug("Failed to connect to session D-Bus in DND module: %s", err)
             self.conn = None
+        return self.conn is not None
 
     @staticmethod
     def _read_cli(command: str, parser) -> Tuple[Optional[bool], Any]:

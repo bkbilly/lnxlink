@@ -1,6 +1,6 @@
 name: Docker Test
 
-on: [push, pull_request]
+on: [push]
 
 env:
   REGISTRY: docker.io
