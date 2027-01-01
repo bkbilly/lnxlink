@@ -76,5 +76,5 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 RUN pip --no-cache-dir install -e /opt/lnxlink
 
 # 5. Define the container's runtime behavior.
-ENTRYPOINT ["lnxlink", "-ie", "audio_select,bluetooth,boot_select,keep_alive,power_profile,screen_onoff,screenshot,speech_recognition,webcam,wifi"]
+ENTRYPOINT ["lnxlink", "-ie", "audio_select,bluetooth,boot_select,keep_alive,power_profile,screen_onoff,screenshot,voice_assistant,webcam,wifi"]
 CMD ["-c", "/opt/lnxlink/config/config.yaml"]

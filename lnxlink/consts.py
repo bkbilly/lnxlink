@@ -90,7 +90,7 @@ exclude:
   - screen_onoff
   - screenshot
   - keyboard
-  - speech_recognition
+  - voice_assistant
   - systemd
   - webcam
   - wol

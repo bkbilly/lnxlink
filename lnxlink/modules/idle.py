@@ -33,7 +33,7 @@ class Addon:
 
     def _requirements(self):
         self.lib = {
-            "dbus_idle": import_install_package("dbus-idle", ">=2026.9.0", "dbus_idle"),
+            "dbus_idle": import_install_package("dbus-idle", ">=2027.1.0", "dbus_idle"),
         }
 
     def _monitor_loop(self):
