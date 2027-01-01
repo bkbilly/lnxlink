@@ -47,7 +47,8 @@ class Addon:
                 logger.error("Error reading DBus idle time: %s", e)
                 self.idle_sec = None
 
-            self.lnxlink.run_module(self.name, self.idle_sec)
+            if self.idle_sec is not None:
+                self.lnxlink.run_module(self.name, self.idle_sec)
             inactive_sec = self.lnxlink.config["settings"]["idle"]["inactive_time"]
             if self.idle_sec is not None and self.idle_sec >= inactive_sec:
                 sleep_time = self.lnxlink.config["settings"]["idle"]["wait_inactive"]
