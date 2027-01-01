@@ -317,9 +317,8 @@ class LNXlink:
                 self.run_modules()
                 if self.stop_event.wait(timeout=self.config["update_interval"]):
                     break
-            else:
-                if self.stop_event.wait(timeout=0.1):
-                    break
+            elif self.stop_event.wait(timeout=0.1):
+                break
         logger.info("Stopped monitor_run")
 
     def monitor_queue(self):
@@ -330,9 +329,8 @@ class LNXlink:
                 if name is not None and queue_data is not None:
                     pub_data, retain, force_publish = queue_data
                     self.publish_monitor_data(name, pub_data, retain, force_publish)
-            else:
-                if self.stop_event.wait(timeout=0.2):
-                    break
+            elif self.stop_event.wait(timeout=0.2):
+                break
         self.mqtt.send_lwt("OFF")
         logger.info("Stopped monitor_queue")
 

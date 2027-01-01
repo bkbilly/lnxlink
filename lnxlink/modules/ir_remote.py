@@ -226,11 +226,10 @@ class IRRemote:
                 if duration_us not in waves_dict:
                     self.pi.wave_add_generic([self.pigpio.pulse(0, 0, duration_us)])
                     waves_dict[duration_us] = self.pi.wave_create()
-            else:  # Pulse
-                if duration_us not in waves_dict:
-                    wave_pulses = self.carrier(gpio, duration_us, frequency)
-                    self.pi.wave_add_generic(wave_pulses)
-                    waves_dict[duration_us] = self.pi.wave_create()
+            elif duration_us not in waves_dict:  # Pulse
+                wave_pulses = self.carrier(gpio, duration_us, frequency)
+                self.pi.wave_add_generic(wave_pulses)
+                waves_dict[duration_us] = self.pi.wave_create()
             wave_sequence.append(waves_dict[duration_us])
 
         for _ in range(max(1, repeat_count + 1)):

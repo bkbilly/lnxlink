@@ -255,23 +255,20 @@ class Addon:
                         )
                 except Exception as err:
                     logger.debug("Failed to inhibit DND via D-Bus: %s", err)
-        else:
-            if self.inhibit_cookie is not None:
-                try:
-                    msg = new_method_call(
-                        notif_addr,
-                        "UnInhibit",
-                        "u",
-                        (self.inhibit_cookie,),
-                    )
-                    self.conn.send_message(msg)
-                    logger.info(
-                        "DND uninhibited via D-Bus cookie %s", self.inhibit_cookie
-                    )
-                except Exception as err:
-                    logger.debug("Failed to uninhibit DND via D-Bus: %s", err)
-                finally:
-                    self.inhibit_cookie = None
+        elif self.inhibit_cookie is not None:
+            try:
+                msg = new_method_call(
+                    notif_addr,
+                    "UnInhibit",
+                    "u",
+                    (self.inhibit_cookie,),
+                )
+                self.conn.send_message(msg)
+                logger.info("DND uninhibited via D-Bus cookie %s", self.inhibit_cookie)
+            except Exception as err:
+                logger.debug("Failed to uninhibit DND via D-Bus: %s", err)
+            finally:
+                self.inhibit_cookie = None
 
     @staticmethod
     def _parse_bool(value) -> Optional[bool]:

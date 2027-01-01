@@ -77,14 +77,11 @@ class Addon:
                 self.value["attributes"]["details"] = stdout
                 if stderr:
                     logger.warning("Required_restart command stderr: %s", stderr)
-            else:
-                if os.path.exists("/var/run/reboot-required"):
-                    self.value["needs_restart"] = "ON"
-                    if os.path.exists("/var/run/reboot-required.pkgs"):
-                        with open(
-                            "/var/run/reboot-required.pkgs", encoding="utf-8"
-                        ) as pkgs_file:
-                            self.value["attributes"][
-                                "details"
-                            ] = pkgs_file.read().strip()
+            elif os.path.exists("/var/run/reboot-required"):
+                self.value["needs_restart"] = "ON"
+                if os.path.exists("/var/run/reboot-required.pkgs"):
+                    with open(
+                        "/var/run/reboot-required.pkgs", encoding="utf-8"
+                    ) as pkgs_file:
+                        self.value["attributes"]["details"] = pkgs_file.read().strip()
         return self.value
