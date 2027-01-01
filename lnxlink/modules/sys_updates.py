@@ -4,6 +4,9 @@ from shutil import which
 
 from lnxlink.modules.scripts.helpers import syscommand
 
+# Keeps only the "name.arch" of the packages that yum/dnf check-update lists
+CHECK_UPDATE_NAMES = " | awk '/^Obsoleting/ {exit} /^[^ ]+\\.[^ .]+( |$)/ {print $1}'"
+
 
 class Addon:
     """Addon module"""
@@ -29,8 +32,8 @@ class Addon:
             }
         elif which("yum") is not None:
             self.package_manager = {
-                "command": "yum -q updateinfo list updates",
-                "largerthan": 2,
+                "command": f"LC_ALL=C yum -q check-update{CHECK_UPDATE_NAMES}",
+                "largerthan": 0,
             }
         elif which("pacman") is not None:
             self.package_manager = {
@@ -39,8 +42,8 @@ class Addon:
             }
         elif which("dnf") is not None:
             self.package_manager = {
-                "command": "dnf updateinfo list",
-                "largerthan": 1,
+                "command": f"LC_ALL=C dnf -q check-update{CHECK_UPDATE_NAMES}",
+                "largerthan": 0,
             }
         else:
             raise SystemError("System commands not found for package manager")
@@ -69,7 +72,8 @@ class Addon:
         cur_time = time.time()
         if force_update or cur_time - self.last_time > self.update_interval:
             self.last_time = cur_time
-            stdout, _, _ = syscommand(self.package_manager["command"])
+            # yum/dnf may have to download the repository metadata first
+            stdout, _, _ = syscommand(self.package_manager["command"], timeout=30)
             if len(stdout) == 0:
                 self.updates["needs_update"] = "OFF"
                 self.updates["packages"]["updates"] = []
