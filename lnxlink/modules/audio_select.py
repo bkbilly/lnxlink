@@ -1,6 +1,6 @@
 """Switch between available speaker or microphone input devices"""
-import json
 import logging
+import re
 
 from lnxlink.modules.scripts.helpers import import_install_package, syscommand
 
@@ -85,6 +85,17 @@ class Addon:
 
         return None
 
+    def _get_pactl_devices(self, device_type):
+        """Get the name of each sink or source by its description"""
+        # In JSON, pactl writes "(null)" for descriptions with non-ASCII characters
+        stdout, stderr, returncode = syscommand(f"LC_ALL=C pactl list {device_type}")
+        if returncode != 0:
+            raise SystemError(f"Can't list the audio {device_type}: {stderr}")
+        devices = re.findall(
+            r"^\tName: (.*)\n\tDescription: (.*)$", stdout, re.MULTILINE
+        )
+        return {description: name for name, description in devices}
+
     # pylint: disable=too-many-branches
     def _get_devices(self):
         """Get a list of all audio devices"""
@@ -96,12 +107,8 @@ class Addon:
         }
 
         if self.audio_system == "pactl":
-            stdout, _, _ = syscommand("pactl -f json list sinks")
-            for sink in json.loads(stdout):
-                devices["speaker"][sink["description"]] = sink["name"]
-            stdout, _, _ = syscommand("pactl -f json list sources")
-            for source in json.loads(stdout):
-                devices["microphone"][source["description"]] = source["name"]
+            devices["speaker"] = self._get_pactl_devices("sinks")
+            devices["microphone"] = self._get_pactl_devices("sources")
             stdout, _, _ = syscommand("pactl get-default-sink")
             for description, name in devices["speaker"].items():
                 if name == stdout:
