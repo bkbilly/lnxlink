@@ -100,18 +100,39 @@ class MemoryDIMMs:
 
     def _get_from_dmidecode(self):  # pylint: disable=too-many-locals,too-many-branches
         """Extract DIMM information using dmidecode"""
-        cmd = "dmidecode -t 16,17" if os.getuid() == 0 else "sudo -n dmidecode -t 16,17"
-        stdout, stderr, returncode = syscommand(cmd, ignore_errors=True)
-        if returncode != 0 and os.getuid() != 0:
-            stdout, stderr, returncode = syscommand(
-                "dmidecode -t 16,17", ignore_errors=True
+        stdout, stderr, returncode = syscommand(
+            "dmidecode -t 16,17", ignore_errors=True
+        )
+        sudo_stderr = ""
+        if (returncode != 0 or "Memory Device" not in stdout) and os.getuid() != 0:
+            stdout, sudo_stderr, returncode = syscommand(
+                "sudo -n dmidecode -t 16,17", ignore_errors=True
             )
         if returncode != 0 or "Memory Device" not in stdout:
-            if "interactive authentication is required" in stderr:
-                logger.info(
-                    "dmidecode requires passwordless sudo for full memory detection. "
-                    "You can add '%s ALL=(ALL) NOPASSWD: /usr/sbin/dmidecode' to /etc/sudoers",
+            combined_err = f"{sudo_stderr}\n{stderr}".lower()
+            if any(
+                phrase in combined_err
+                for phrase in (
+                    "interactive authentication is required",
+                    "a password is required",
+                    "no new privileges",
+                    "permission denied",
+                )
+            ):
+                dmidecode_path = shutil.which("dmidecode") or "/usr/sbin/dmidecode"
+                logger.warning(
+                    "dmidecode requires passwordless sudo for full memory detection; "
+                    "falling back to alternative sources (which may miss some DIMMs). "
+                    "You can add '%s ALL=(ALL) NOPASSWD: %s' to /etc/sudoers",
                     getpass.getuser(),
+                    dmidecode_path,
+                )
+            else:
+                reason = (sudo_stderr or stderr).strip() or f"exit code {returncode}"
+                logger.warning(
+                    "dmidecode failed to retrieve memory details; "
+                    "falling back to alternative sources (which may miss some DIMMs): %s",
+                    reason,
                 )
             return None
 

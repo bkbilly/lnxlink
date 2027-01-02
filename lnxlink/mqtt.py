@@ -423,6 +423,7 @@ class MQTT:
         self.config = config
         self.publish_rc_code = 0
         self._device_model = None
+        self.update_topics = set()
         self.transport = self.config["mqtt"].get("transport", "mqtt")
         self._on_connect_callback = None
         self._on_message_callback = None
@@ -721,6 +722,8 @@ class MQTT:
         for option in options:
             discovery.update(lookup_options.get(option, {}))
 
+        if options["type"] == "update":
+            self.update_topics.add(state_topic)
         if options["type"] not in lookup_entities:
             logger.error("Not supported: %s", options["type"])
             return None

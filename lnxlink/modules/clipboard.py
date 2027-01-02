@@ -54,6 +54,7 @@ class Addon:
                 "type": "text",
                 "icon": "mdi:clipboard-text",
                 "max": 255,
+                "value_template": "{{ value[:255] }}",
             }
         }
 

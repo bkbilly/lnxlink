@@ -387,7 +387,10 @@ class LNXlink:
                 self.mqtt.client.is_disconnecting = True
             self.mqtt.send_lwt("OFF")
             if self.config["mqtt"]["clear_on_off"]:
+                update_topics = getattr(self.mqtt, "update_topics", set())
                 for topic, message in self.monitor_topics.items():
+                    if topic in update_topics:
+                        continue
                     message = self.replace_values_with_none(message)
                     self.mqtt.publish(topic, message)
         else:
